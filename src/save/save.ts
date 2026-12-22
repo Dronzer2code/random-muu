@@ -23,6 +23,7 @@ export function defaultSave(): SaveData {
     promiseSeen: false,
     goal: 0,
     muted: false,
+    volume: { voice: 80, effects: 80 },
     day1Done: false,
     bestDays: 0,
     bestPoints: 0,
@@ -35,6 +36,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const bool = (v: unknown): boolean => v === true;
 const count = (v: unknown): number => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0);
+const level = (v: unknown): number => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) : 80);
 const goal = (v: unknown): GoalId => (v === 1 || v === 2 || v === 3 ? v : 0);
 const isScamType = (v: unknown): v is ScamType => typeof v === 'string' && Object.hasOwn(SCAM_TYPES, v);
 
@@ -48,11 +50,13 @@ export function parseSave(raw: string | null): SaveData {
   if (!isObject(v) || v.version !== 1) return defaultSave();
   const daily = isObject(v.daily) ? v.daily : {};
   const lastDate = daily.lastDate;
+  const volume = isObject(v.volume) ? v.volume : {};
   return {
     version: 1,
     promiseSeen: bool(v.promiseSeen),
     goal: goal(v.goal),
     muted: bool(v.muted),
+    volume: { voice: level(volume.voice), effects: level(volume.effects) },
     day1Done: bool(v.day1Done),
     bestDays: count(v.bestDays),
     bestPoints: count(v.bestPoints),

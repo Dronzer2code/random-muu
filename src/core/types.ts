@@ -23,11 +23,15 @@ export interface RunResult {
   points: number;
 }
 
+/** 0 to 100. */
+export interface Volume { voice: number; effects: number }
+
 export interface SaveData {
   version: 1;
   promiseSeen: boolean;
   goal: GoalId;
   muted: boolean;
+  volume: Volume;
   /** true after Day 1 was completed once. */
   day1Done: boolean;
   bestDays: number;

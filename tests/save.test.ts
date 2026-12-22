@@ -28,6 +28,12 @@ describe('parseSave', () => {
   });
 });
 
+it('keeps a good volume and repairs a bad one', () => {
+  const raw = (volume: unknown) => JSON.stringify({ version: 1, volume });
+  expect(parseSave(raw({ voice: 0, effects: 35 })).volume).toEqual({ voice: 0, effects: 35 });
+  expect(parseSave(raw({ voice: 900, effects: 'loud' })).volume).toEqual({ voice: 80, effects: 80 });
+});
+
 describe('openSave', () => {
   it('writes and reads back', () => {
     const map = new Map<string, string>();

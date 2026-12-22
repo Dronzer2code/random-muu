@@ -10,13 +10,16 @@ export interface ScreenHandlers {
   onCaseFiles(): void;
   onGoal(goal: GoalId): void;
   onBack(): void;
-  onToggleMute(): void;
+  onContinue(): void;
+  onSettings(): void;
 }
 export type ScreenId = 'TITLE' | 'PROMISE' | 'CASE_FILES';
 export interface ScreenData {
   save: Readonly<SaveData>;
   /** Local date YYYY-MM-DD, to show today's Daily Desk result. */
   today: string;
+  /** A game that can go on, for example "Day 2" and "Caller 3 of 5". */
+  running: { title: string; note: string } | null;
 }
 export interface Screens {
   show(id: ScreenId, data: ScreenData): void;
@@ -26,7 +29,7 @@ export interface Screens {
 const GOALS: readonly GoalId[] = [0, 1, 2, 3];
 
 // ---------- Helpers ----------
-function el<K extends keyof HTMLElementTagNameMap>(
+export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, ...children: (Node | string)[]
 ): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -35,7 +38,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function button(className: string, onClick: () => void, ...children: (Node | string)[]): HTMLButtonElement {
+export function button(className: string, onClick: () => void, ...children: (Node | string)[]): HTMLButtonElement {
   const node = el('button', className, ...children);
   node.type = 'button';
   node.addEventListener('click', onClick);
@@ -43,7 +46,7 @@ function button(className: string, onClick: () => void, ...children: (Node | str
 }
 
 /** Fixed drawings from this file only, never player or content text. */
-function drawing(svg: string): Element {
+export function drawing(svg: string): Element {
   const holder = document.createElement('template');
   holder.innerHTML = svg;
   return holder.content.firstElementChild ?? document.createElement('span');
@@ -131,10 +134,9 @@ const ALERT_FACE = `
   </g>
 </svg>`;
 
-const speaker = (muted: boolean) => `
-<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-  <path fill="currentColor" d="M4 9.5H8L12.5 5.5V18.5L8 14.5H4z"/>
-  <path d="${muted ? 'M16 9.5L21 14.5M21 9.5L16 14.5' : 'M16 9a4.5 4.5 0 0 1 0 6M18.8 6.5a8 8 0 0 1 0 11'}"/>
+const GEAR = `
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+  <path d="M4 7H12M18 7H20M4 17H6M12 17H20"/><circle cx="15" cy="7" r="2.8"/><circle cx="9" cy="17" r="2.8"/>
 </svg>`;
 
 // ---------- Screens ----------
@@ -146,12 +148,13 @@ export function createScreens(root: HTMLElement, h: ScreenHandlers): Screens {
     node.tabIndex = -1;
     return node;
   };
-  const soundButton = (muted: boolean) =>
-    button('btn quiet', h.onToggleMute, drawing(speaker(muted)), muted ? SCREENS.soundOff : SCREENS.soundOn);
+  const settingsButton = () => button('btn quiet', h.onSettings, drawing(GEAR), SCREENS.settings);
   const backButton = () => button('btn quiet', h.onBack, SCREENS.back);
 
-  function titleScreen({ save, today }: ScreenData): HTMLElement {
-    const start = button('btn main', h.onStart, 'Start');
+  function titleScreen({ save, today, running }: ScreenData): HTMLElement {
+    const start = running
+      ? button('btn main', h.onContinue, `Continue ${running.title}`, el('small', '', running.note))
+      : button('btn main', h.onStart, 'Start');
     const opened = CASE_ORDER.filter((type) => save.cases.includes(type)).length;
     const cases = button('btn', h.onCaseFiles, SCREENS.cases, el('small', '', fill(SCREENS.casesCount, 'n', opened)));
     const more = el('div', 'row', cases);
@@ -162,12 +165,13 @@ export function createScreens(root: HTMLElement, h: ScreenHandlers): Screens {
         : 'Same desk for everyone';
       more.prepend(button('btn', h.onDaily, SCREENS.daily, el('small', '', note)));
     }
+    if (running) more.prepend(button('btn', h.onStart, 'New game', el('small', '', 'From Day 1')));
     const best = save.bestDays > 0
       ? `${fillDays(SCREENS.best, save.bestDays)}, ${save.bestPoints.toLocaleString('en-IN')} points`
       : 'Your chai is still warm.';
 
     // An extra way to start for everyone who cannot resist it. Keyboards and screen readers have Start.
-    const alert = button('alert', h.onStart, drawing(ALERT_FACE), el('span', 'plate', 'SCAMMER ALERT'));
+    const alert = button('alert', running ? h.onContinue : h.onStart, drawing(ALERT_FACE), el('span', 'plate', 'SCAMMER ALERT'));
     alert.tabIndex = -1;
     alert.setAttribute('aria-hidden', 'true');
 
@@ -179,7 +183,7 @@ export function createScreens(root: HTMLElement, h: ScreenHandlers): Screens {
         el('p', 'lead', 'Talk to them. Check the details. Real, or a scammer?'),
         start,
         more,
-        el('div', 'foot', soundButton(save.muted), el('p', 'note', best)),
+        el('div', 'foot', settingsButton(), el('p', 'note', best)),
       ),
     );
   }

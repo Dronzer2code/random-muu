@@ -1,9 +1,11 @@
 // Voices from recorded files, everything else from small oscillators.
+import type { Volume } from '../core/types';
 import { voiceId } from './people';
 
 export interface Sound {
   unlock(): void;
   setMuted(muted: boolean): void;
+  setVolume(volume: Volume): void;
   preload(voice: string, texts: readonly string[]): void;
   /** Plays a line. The result tells how far it is; null length: no recording, text only. */
   say(voice: string, text: string, onEnd: () => void): Speech;
@@ -37,12 +39,21 @@ export function createSound(): Sound {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let analyser: AnalyserNode | null = null;
+  let voices: GainNode | null = null;
+  let effects: GainNode | null = null;
   let muted = false;
+  let volume: Volume = { voice: 80, effects: 80 };
   let ringTimer = 0;
   const files = new Map<string, Promise<AudioBuffer | null>>();
   const early = new Set<string>();
   const wave = new Uint8Array(256);
 
+  /** 80 is the normal level, 100 a little louder. */
+  const applyVolume = () => {
+    if (!ctx) return;
+    voices?.gain.setTargetAtTime(volume.voice / 80, ctx.currentTime, 0.02);
+    effects?.gain.setTargetAtTime(volume.effects / 80, ctx.currentTime, 0.02);
+  };
   const load = (id: string): Promise<AudioBuffer | null> => {
     let f = files.get(id);
     if (!f) {
@@ -56,7 +67,7 @@ export function createSound(): Sound {
     return f;
   };
   const notes = (list: Note[]) => {
-    if (!ctx || !master || ctx.state !== 'running') return;
+    if (!ctx || !effects || ctx.state !== 'running') return;
     for (const [freq, at, length, gain = 0.12, type = 'sine', to] of list) {
       const t = ctx.currentTime + at;
       const o = ctx.createOscillator();
@@ -67,7 +78,7 @@ export function createSound(): Sound {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t + length);
-      o.connect(g).connect(master);
+      o.connect(g).connect(effects);
       o.start(t);
       o.stop(t + length + 0.02);
     }
@@ -85,7 +96,12 @@ export function createSound(): Sound {
           master.connect(ctx.destination);
           analyser = ctx.createAnalyser();
           analyser.fftSize = 256;
-          analyser.connect(master);
+          voices = ctx.createGain();
+          effects = ctx.createGain();
+          // The mouth follows the voice before the volume, so it also moves when it is quiet.
+          analyser.connect(voices).connect(master);
+          effects.connect(master);
+          applyVolume();
           for (const id of early) void load(id);
         }
         if (ctx.state !== 'running') void ctx.resume();
@@ -95,6 +111,7 @@ export function createSound(): Sound {
       muted = on;
       if (ctx && master) master.gain.setTargetAtTime(on ? 0 : 0.8, ctx.currentTime, 0.02);
     },
+    setVolume(v) { volume = v; applyVolume(); },
     preload(voice, texts) {
       if (!voice) return;
       for (const t of texts) { const id = voiceId(voice, t); if (ctx) void load(id); else early.add(id); }

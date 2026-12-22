@@ -6,11 +6,13 @@ import '@fontsource/kalam/latin-700.css';
 import { LINES } from './data/lines';
 import { addCases, dateKey, openSave, recordBest, recordDaily } from './save/save';
 import { copyText, shareText } from './share/share';
+import { person } from './talk/people';
 import { newGame, nextDay, type Game } from './talk/game';
 import { drawRoom, drawSteam, setGoalLabel, VIEW_H, VIEW_W } from './talk/scene';
-import { createSound } from './talk/sound';
+import { createSound, type Speech } from './talk/sound';
 import { createStage } from './talk/stage';
 import type { GoalId, RunResult } from './core/types';
+import { createMenu } from './ui/menu';
 import { createScreens, type ScreenId } from './ui/screens';
 
 function element<T extends HTMLElement>(selector: string): T {
@@ -29,6 +31,8 @@ const sound = createSound();
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 let game: Game | null = null;
+/** The desk as it was in the morning, for "Restart this day". */
+let morning: Game | null = null;
 let mode: RunResult['mode'] = 'NORMAL';
 let practice = false;
 let screen: ScreenId | 'PLAY' = 'TITLE';
@@ -46,12 +50,13 @@ const stage = createStage(element('#stage'), sound, {
     if (!game) return;
     if (mode === 'DAILY') { show('TITLE'); return; }
     nextDay(game);
-    stage.start(game);
+    begin(game);
   },
   onNewGame() { startNormal(); },
   onCases() { casesFrom = 'PLAY'; show('CASE_FILES'); },
   onTitle() { show('TITLE'); },
-  onMute: toggleMute,
+  onMute() { setMuted(!save.data.muted); },
+  onMenu: openMenu,
   onShare(done) {
     if (!game) return;
     void copyText(shareText(game, mode, `${location.origin}${location.pathname}`)).then(done);
@@ -70,26 +75,64 @@ const stage = createStage(element('#stage'), sound, {
 
 const screens = createScreens(element('#screens'), {
   onStart() { sound.unlock(); if (save.data.promiseSeen) startNormal(); else show('PROMISE'); },
-  onDaily() { sound.unlock(); start(newGame(today(), false, 5), 'DAILY'); },
+  onDaily() { sound.unlock(); practice = false; start(newGame(today(), false, 5), 'DAILY'); },
+  onContinue() {
+    sound.unlock();
+    if (!game) return;
+    if (game.phase === 'REPORT') { nextDay(game); begin(game); } else play();
+  },
+  onSettings() { sound.unlock(); openMenu(); },
   onCaseFiles() { casesFrom = 'TITLE'; show('CASE_FILES'); },
   onGoal(goal: GoalId) { save.update({ goal, promiseSeen: true }); startNormal(); },
   onBack() {
     if (screen === 'CASE_FILES' && casesFrom === 'PLAY') play();
     else show('TITLE');
   },
-  onToggleMute: toggleMute,
 });
 
-function toggleMute(): void {
-  save.update({ muted: !save.data.muted });
-  sound.setMuted(save.data.muted);
-  stage.setMuted(save.data.muted);
-  if (screen !== 'PLAY') show(screen);
+let sample: Speech | null = null;
+const menu = createMenu(element('#app'), {
+  onRestart() { if (morning) begin(structuredClone(morning)); },
+  onHome() { show('TITLE'); },
+  onMute: setMuted,
+  onVolume(volume) { save.update({ volume }); sound.setVolume(volume); },
+  onTry(kind) {
+    sample?.stop();
+    sample = null;
+    if (kind === 'effects') { sound.play('good'); return; }
+    const dev = person('COURIER');
+    sample = sound.say(dev.voice, dev.real.hello, () => { sample = null; });
+  },
+  onClose() {
+    sample?.stop();
+    sample = null;
+    if (screen === 'PLAY') stage.resume();
+  },
+});
+function openMenu(): void {
+  const playing = screen === 'PLAY' && game !== null;
+  if (playing) stage.pause();
+  menu.open({
+    save: save.data,
+    game: playing ? { where: whereIs(game!), restart: mode === 'NORMAL' && game!.phase !== 'REPORT' && game!.phase !== 'BROKE' } : null,
+  });
+}
+const whereIs = (g: Game) => (g.phase === 'REPORT' || g.phase === 'BROKE' ? `Day ${g.day}` : `Day ${g.day}, caller ${g.index + 1} of ${g.visits.length}`);
+/** The game that "Continue" on the home screen goes back to. */
+function running(): { title: string; note: string } | null {
+  if (!game || game.phase === 'BROKE') return null;
+  if (game.phase === 'REPORT') return mode === 'DAILY' ? null : { title: `Day ${game.day + 1}`, note: `Day ${game.day} is done` };
+  return { title: mode === 'DAILY' ? 'Daily Desk' : `Day ${game.day}`, note: `Caller ${game.index + 1} of ${game.visits.length}` };
+}
+function setMuted(muted: boolean): void {
+  save.update({ muted });
+  sound.setMuted(muted);
+  stage.setMuted(muted);
 }
 function show(id: ScreenId): void {
   screen = id;
   stage.hide();
-  screens.show(id, { save: save.data, today: today() });
+  screens.show(id, { save: save.data, today: today(), running: running() });
 }
 function play(): void {
   screen = 'PLAY';
@@ -97,10 +140,14 @@ function play(): void {
   stage.show();
 }
 function start(g: Game, m: RunResult['mode']): void {
-  game = g;
   mode = m;
-  screen = 'PLAY';
   setGoalLabel(LINES.goals[save.data.goal]);
+  begin(g);
+}
+function begin(g: Game): void {
+  game = g;
+  morning = structuredClone(g);
+  screen = 'PLAY';
   screens.hide();
   stage.start(g);
 }
@@ -145,10 +192,14 @@ function frame(ms: number): void {
 
 async function boot(): Promise<void> {
   sound.setMuted(save.data.muted);
+  sound.setVolume(save.data.volume);
   stage.setMuted(save.data.muted);
   addEventListener('resize', resize);
   addEventListener('pointerdown', () => sound.unlock());
-  addEventListener('keydown', () => sound.unlock());
+  addEventListener('keydown', (e) => {
+    sound.unlock();
+    if (e.key === 'Escape' && !e.repeat && screen === 'PLAY' && !menu.isOpen()) { e.preventDefault(); openMenu(); }
+  });
   document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
   const wanted = ['500 16px "Baloo 2"', '700 16px "Baloo 2"', '800 16px "Baloo 2"', '700 16px "Kalam"'];
   await Promise.race([

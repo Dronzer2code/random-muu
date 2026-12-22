@@ -28,6 +28,8 @@ Alerting on a real caller costs money too. If a scammer fools you, dial **1930**
 
 Days 1 to 4 are written by hand. From Day 5 on, the callers are mixed new every day. There are 16 scams to find for your Case Files.
 
+The **Menu** button (or Esc) pauses the talk. There you can set the volume of voices and effects, switch to full screen, read how to play, restart the day or go to the home screen and continue later in the same tab.
+
 Play with a mouse or by touch. On a phone, turn it to landscape. Sound on is best, but every line is also shown as text.
 
 ## What the game does with your data

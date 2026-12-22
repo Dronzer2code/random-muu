@@ -12,7 +12,7 @@ import { formatMoney, paintJar } from './scene';
 import type { Effect, Sound, Speech } from './sound';
 
 export interface StageHandlers {
-  onNextDay(): void; onNewGame(): void; onCases(): void; onTitle(): void; onMute(): void;
+  onNextDay(): void; onNewGame(): void; onCases(): void; onTitle(): void; onMute(): void; onMenu(): void;
   onShare(done: (ok: boolean) => void): void;
   /** A Day is over or the money is gone. */
   onDayEnd(): void;
@@ -22,6 +22,9 @@ export interface Stage {
   /** Shows the current game again, for example after the Case Files. */
   show(): void;
   hide(): void;
+  /** Holds the talk and the ringing while the menu is open. */
+  pause(): void;
+  resume(): void;
   setMuted(muted: boolean): void;
   fit(scale: number, x: number, y: number): void;
   frame(time: number): void;
@@ -67,6 +70,7 @@ const VIDEO = 'M3 7h12v10H3zM15 11l6-3v8l-6-3z';
 const CHECK = 'M5 13l5 5L20 6';
 const CROSS = 'M6 6l12 12M18 6L6 18';
 const SPEAKER = 'M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4.5 4.5 0 0 1 0 6';
+const LINES3 = 'M4 6h16M4 12h16M4 18h16';
 const MUTED = 'M4 9.5h4l5-4v13l-5-4H4zM16.5 10l5 5M21.5 10l-5 5';
 const CHANNEL_ICON = { CALL, VIDEO, CHAT, MAIL } as const;
 
@@ -90,6 +94,12 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   let line = '';
   let shown = -1;
   let queue: { who: string; voice: string; text: string; then?: () => void }[] = [];
+  /** The line being said now. After a pause it starts again. */
+  let saying: (typeof queue)[number] | null = null;
+  let paused = false;
+  let checkTimer = 0;
+  /** Right after a paper was opened, for the little animation. */
+  let turned = false;
   let talking = false;
   let pushed = false;
   let mood: Mood = 'CALM';
@@ -129,10 +139,26 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
     speech?.stop();
     speech = null;
     queue = [];
+    saying = null;
     talking = false;
+  }
+  function pause(): void {
+    if (paused) return;
+    paused = true;
+    const rest = saying ? [saying, ...queue] : queue;
+    hush();
+    queue = rest;
+    sound.ring(false);
+  }
+  function resume(): void {
+    if (!paused) return;
+    paused = false;
+    if (queue.length > 0) { sayNext(); renderPhone(); }
+    if (g.phase === 'RINGING' && overlay === 'NONE') sound.ring(true);
   }
   function sayNext(): void {
     const item = queue.shift();
+    saying = item ?? null;
     if (!item) { talking = false; speech = null; renderTalk(); renderPhone(); return; }
     talking = true;
     speaker = item.who;
@@ -149,6 +175,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   function say(...list: typeof queue): void {
     hush();
     queue = list;
+    if (paused) return;
     sayNext();
     renderPhone();
   }
@@ -195,7 +222,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
     shown = line.length;
     play('dial');
     renderAll();
-    setTimeout(() => {
+    checkTimer = window.setTimeout(() => {
       checking = false;
       const real = checkOfficial(g);
       if (real === null) return;
@@ -288,7 +315,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   }
   function open(doc: Sheet | Tab, isTab: boolean): void {
     play('paper');
-    if (isTab) tab = doc as Tab; else sheet = doc as Sheet;
+    if (isTab) tab = doc as Tab; else { sheet = doc as Sheet; turned = true; }
     if (hint !== null && (TAB_OF[hint] === doc || hint === doc)) hint = null;
     renderAll();
   }
@@ -309,15 +336,17 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
       const state = r ? (r.verdict === 'CAUGHT' || r.verdict === 'HELPED' ? 'right' : 'wrong') : i === g.index && g.phase !== 'REPORT' ? 'now' : '';
       return h('i', `pip ${state}`, r ? icon(state === 'right' ? CHECK : CROSS, 16) : String(i + 1));
     });
-    const sound = btn('mute', on.onMute, icon(muted ? MUTED : SPEAKER, 30));
+    const sound = btn('mute', on.onMute, icon(muted ? MUTED : SPEAKER, 28));
     sound.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
+    const menu = btn('menu-btn', on.onMenu, icon(LINES3, 20), 'Menu');
     strip.replaceChildren(
-      h('b', 'day', h('small', '', 'Day'), String(g.day)),
+      h('div', 'left', menu, h('b', 'day', h('small', '', 'Day'), String(g.day))),
       h('div', 'pips', h('small', '', 'Callers'), ...pips),
       h('div', 'score', h('small', '', 'Points'), h('b', '', g.points.toLocaleString('en-IN')), h('small', '', 'Streak'), h('b', 'gold', String(g.streak)), sound));
   }
 
-  const factRow = (id: FactId) => row(fact(id).label, papers(g, id));
+  /** The detail asked last is marked on the papers and in the notes, so both are easy to compare. */
+  const factRow = (id: FactId) => row(fact(id).label, papers(g, id), g.phase === 'TALKING' && last === id ? 'seek' : '');
   const factsOf = (doc: DocId) => (Object.keys(FACTS) as FactId[]).filter((id) => fact(id).doc === doc);
 
   function renderPaper(): void {
@@ -344,7 +373,8 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
         ...factsOf('CONTACTS').map(factRow), h('h3', '', 'Others'), row('Cupboard Buyer', person('BUYER').number),
         row('Plumber', '+91 9••••• 1187'));
     }
-    paper.replaceChildren(h('div', 'clip'), h('div', `sheet s-${sheet.toLowerCase()}`, body), ...(back ? [back] : []));
+    paper.replaceChildren(h('div', 'clip'), h('div', `sheet s-${sheet.toLowerCase()} ${turned ? 'turned' : ''}`, body), ...(back ? [back] : []));
+    turned = false;
   }
 
   function renderItems(): void {
@@ -398,9 +428,10 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
           h('p', '', p.org), btn('answer', answer, icon(CHANNEL_ICON[p.channel], 22), p.channel === 'VIDEO' ? 'Answer' : 'Open'))
         : h('div', 'desktop', h('p', '', p.channel === 'CALL' ? 'Your phone is ringing.' : 'New message on your phone.'));
     }
-    const notes = g.notes.filter((n) => n.claim !== null).map((n) => row(n.label, n.said, n.claim === 'dodge' ? 'empty' : ''));
+    const notes = g.notes.filter((n) => n.claim !== null).map((n) => row(n.label, n.said, `${n.claim === 'dodge' ? 'empty' : ''} ${g.phase === 'TALKING' && n.q === last ? 'seek' : ''}`));
     const shownNumber = v.goodNumber ? p.number : p.oddNumber;
-    return h('div', 'caller', portrait,
+    const scam = v.fake !== null;
+    return h('div', 'caller', portrait, g.phase === 'DECIDED' && h('b', `verdict ${scam ? 'scam' : 'real'}`, scam ? 'SCAMMER' : 'REAL'),
       h('div', 'notes', h('h3', '', p.name), h('p', 'sub', p.org === p.name ? 'Family' : p.org), row(p.channel === 'CALL' || p.channel === 'CHAT' ? 'Number' : 'Address', shownNumber),
         g.checked !== null && row('Official check', g.checked ? 'It is them' : 'Not them!', g.checked ? 'ok' : 'no'),
         ...notes, g.phase === 'TALKING' && notes.length === 0 && h('p', 'empty-note', 'What they tell you is written here.')));
@@ -522,7 +553,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
     return h('div', 'window report', h('header', '', h('h1', '', broke ? 'Cleaned out' : `Day ${g.day} complete`),
       h('p', '', broke ? 'They do this all day. It was not your fault.' : `${g.points.toLocaleString('en-IN')} points, ${formatMoney(g.money)} still in the jar`), !broke && h('span', `grade g-${mark}`, mark)),
       h('ul', '', ...rows),
-      h('footer', '', broke ? btn('go', on.onNewGame, 'New desk') : btn('go', on.onNextDay, `Start Day ${g.day + 1}`), btn('go plain', on.onCases, 'Case Files'), copy, btn('go plain', on.onTitle, 'Title')));
+      h('footer', '', broke ? btn('go', on.onNewGame, 'New desk') : btn('go', on.onNextDay, `Start Day ${g.day + 1}`), btn('go plain', on.onCases, 'Case Files'), copy, btn('go plain', on.onTitle, 'Home')));
   }
 
   // ---------- Every frame ----------
@@ -538,6 +569,12 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   return {
     start(game) {
       hush();
+      paused = false;
+      clearTimeout(checkTimer);
+      checking = false;
+      last = null;
+      speaker = '';
+      dialed = '';
       sound.ring(false);
       root.classList.remove('siren', 'robbed');
       fx.replaceChildren();
@@ -554,8 +591,15 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
       root.hidden = false;
       renderAll();
     },
-    show() { root.hidden = false; renderAll(); },
-    hide() { hush(); sound.ring(false); root.hidden = true; },
+    show() { root.hidden = false; renderAll(); resume(); },
+    hide() {
+      pause();
+      root.classList.remove('siren', 'robbed');
+      fx.replaceChildren();
+      root.hidden = true;
+    },
+    pause,
+    resume,
     setMuted(m) { muted = m; if (g) renderStrip(); },
     fit(scale, x, y) {
       root.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
