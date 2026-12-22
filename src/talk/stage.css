@@ -197,7 +197,7 @@
 .window header { position: relative; padding: 9px 20px 7px; background: var(--trust); color: var(--paper); text-align: center; }
 .window h1 { font-size: 34px; font-weight: 800; line-height: 1.1; }
 .window.intro > p { margin: 14px 40px 0 !important; font-size: 19px; text-align: center; }
-.window.intro > p.vow { margin-top: 20px !important; color: var(--trust); font: 700 18px/1.25 "Kalam", cursive; }
+.window.intro > p.vow { margin: 18px 20px 0 !important; color: var(--trust); font: 700 18px/1.25 "Kalam", cursive; }
 .window.intro .wide { display: block; margin: 22px auto 24px; padding: 8px 40px; font-size: 22px !important; }
 .cover.on:not(.inside) .window.report { width: 880px; }
 .grade { position: absolute; right: 18px; top: 6px; display: grid; place-items: center; width: 58px; height: 58px; border: 4px solid var(--paper); border-radius: 50%; background: var(--red); font-size: 34px; font-weight: 800; transform: rotate(8deg); }
@@ -237,6 +237,46 @@
 @keyframes siren { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fade { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
 .siren::after { animation-fill-mode: forwards; }
+/* ---------- Polish ---------- */
+/* Start card */
+.window header { background: linear-gradient(#3566d6, var(--trust)); }
+.window.intro .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 26px 0 !important; list-style: none; }
+.steps li { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 14px 10px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; box-shadow: 0 4px 0 rgb(27 27 30 / 0.16); text-align: center; line-height: 1.2; animation: rise 0.35s ease-out both; }
+.steps li:nth-child(2) { animation-delay: 0.1s; }
+.steps li:nth-child(3) { animation-delay: 0.2s; }
+.steps i { display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid var(--ink); border-radius: 50%; background: var(--gold); font: 800 22px/1 "Baloo 2", sans-serif; }
+.steps b { font-size: 22px; font-weight: 800; }
+.steps span { font-size: 15.5px; }
+/* Clipboard follows the caller */
+.expect { transition: background 0.2s; }
+.expect.now { margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 7px; background: #ffe9ad; box-shadow: inset 5px 0 0 var(--gold); }
+/* Questions and answers */
+.ask { transition: transform 0.1s, background 0.15s; }
+.ask:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 5px 0 var(--ink); }
+.ask.done { border-color: #55775f; box-shadow: 0 3px 0 #55775f; }
+.notes .prow { animation: write 0.25s ease-out; }
+/* Result card */
+.result { border-left-width: 12px; box-shadow: 0 0 0 3px var(--paper), 0 6px 0 3px rgb(27 27 30 / 0.2); animation: rise 0.3s ease-out; }
+.result.caught, .result.helped { border-left-color: var(--green); background: linear-gradient(90deg, #dff2df, var(--paper) 45%); }
+.result.fooled, .result.false_alert { border-left-color: var(--red); background: linear-gradient(90deg, #fbdcd6, var(--paper) 45%); }
+.result b { font-size: 22px; }
+.points { display: inline-block; }
+.points.won { color: #ffd977; animation: bump 0.45s ease-out; }
+.pip.now { animation: now 1.2s ease-in-out infinite alternate; }
+/* Things on the desk lift when touched */
+.item:hover { transform: translateY(-4px); }
+/* Report rows arrive one by one */
+.report li { animation: rise 0.3s ease-out both; }
+.report li:nth-child(2) { animation-delay: 0.08s; } .report li:nth-child(3) { animation-delay: 0.16s; } .report li:nth-child(4) { animation-delay: 0.24s; } .report li:nth-child(5) { animation-delay: 0.32s; } .report li:nth-child(n + 6) { animation-delay: 0.4s; }
+.report .grade { animation: stampin 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) 0.45s both; }
+.mark { padding: 2px 12px; border-radius: 20px; }
+.mark.good { background: #dff2df; }
+.mark.bad { background: #fbdcd6; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes write { from { opacity: 0; transform: translateX(10px); } }
+@keyframes bump { 40% { transform: scale(1.3); } }
+@keyframes now { to { box-shadow: 0 0 0 6px rgb(233 180 76 / 0.25); } }
+@keyframes stampin { from { opacity: 0; transform: rotate(8deg) scale(2.2); } }
 @media (prefers-reduced-motion: reduce) { #stage *, #stage::after { animation: none !important; } #stage::after, .arm { display: none; } }
 @media (orientation: portrait) {
   #stage:not([hidden]) ~ #turn { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; margin: 0; background: #1f5c4d; color: #fff8e7; font: 800 28px/1.2 "Baloo 2", sans-serif; text-align: center; }

@@ -343,6 +343,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   }
 
   function renderStrip(): void {
+    const won = g.phase === 'DECIDED' && (g.verdict === 'CAUGHT' || g.verdict === 'HELPED');
     const pips = g.visits.map((_, i) => {
       const r = g.rows[i];
       const state = r ? (r.verdict === 'CAUGHT' || r.verdict === 'HELPED' ? 'right' : 'wrong') : i === g.index && g.phase !== 'REPORT' ? 'now' : '';
@@ -354,7 +355,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
     strip.replaceChildren(
       h('div', 'left', menu, h('b', 'day', h('small', '', 'Day'), String(g.day))),
       h('div', 'pips', h('small', '', 'Callers'), ...pips),
-      h('div', 'score', h('small', '', 'Points'), h('b', '', g.points.toLocaleString('en-IN')), h('small', '', 'Streak'), h('b', 'gold', String(g.streak)), sound));
+      h('div', 'score', h('small', '', 'Points'), h('b', `points${won ? ' won' : ''}`, g.points.toLocaleString('en-IN')), h('small', '', 'Streak'), h('b', 'gold', String(g.streak)), sound));
   }
 
   /** The detail asked last is marked on the papers and in the notes, so both are easy to compare. */
@@ -365,9 +366,11 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
     const back = sheet === 'TODAY' ? null : btn('to-list', () => open('TODAY', false), "Today's list");
     let body: HTMLElement;
     if (sheet === 'TODAY') {
+      const v = current(g);
+      const talkingTo = v.kind === 'CALLER' ? v.who : '';
       const names = PEOPLE.filter((p) => g.visits.some((v) => v.kind === 'CALLER' && v.who === p.id));
       body = h('div', 'list', h('h2', '', 'WHO MAY CALL TODAY'),
-        ...names.map((p) => h('div', 'expect', h('b', '', p.org === p.name ? p.name : p.channel === 'CHAT' ? p.name : p.org.replace(', your manager', '')),
+        ...names.map((p) => h('div', `expect${g.phase !== 'RINGING' && talkingTo === p.id ? ' now' : ''}`, h('b', '', p.org === p.name ? p.name : p.channel === 'CHAT' ? p.name : p.org.replace(', your manager', '')),
           h('span', '', p.expect), h('em', '', p.papers))),
         h('p', 'rule', 'Wrong detail or no answer = scammer'));
     } else if (sheet === 'PASSBOOK') {
@@ -536,13 +539,15 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   }
   function introCard(): HTMLElement {
     const start = btn('go wide', () => { sound.unlock(); play('click'); overlay = 'NONE'; arrive(); }, 'Start the day');
-    const text = g.day === 1
-      ? ['Callers come one by one. No clock, no rush.', 'Ask them about your order, your bank, your bills.', 'Compare every answer with the papers on your desk.', 'All right? Press IT\'S REAL. One detail wrong? Hit SCAMMER ALERT.']
+    const step = (n: string, title: string, text: string) => h('li', '', h('i', '', n), h('b', '', title), h('span', '', text));
+    const text = g.day === 1 ? ['Callers come one by one. No clock, no rush.']
       : g.day === 2 ? ['Some scammers copy the real number.', 'You can call the official number yourself, twice a day.']
         : g.day === 3 ? ['A costume is not proof. A loud voice is not proof.', 'Only the details count.']
           : g.day === 4 ? ['Today somebody may use a voice you love.', 'You and Maa have a family code. It is in your contacts book.']
             : ['New faces, new papers to check.', 'From now on often only one detail is wrong.'];
     return h('div', 'window intro', h('header', '', h('h1', '', `Day ${g.day}`)), ...text.map((t) => h('p', '', t)),
+      g.day === 1 && h('ul', 'steps', step('1', 'Ask', 'What would only the real caller know?'), step('2', 'Match', 'Compare the answer with your papers.'),
+        step('3', 'Decide', 'All right? IT\'S REAL. One detail wrong? SCAMMER ALERT.')),
       g.day === 1 && h('p', 'vow', 'Our promise: this game will never ask you for anything on your desk.'), start);
   }
   function fakeReport(): HTMLElement {
