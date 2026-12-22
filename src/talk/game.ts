@@ -219,7 +219,7 @@ export function decide(g: Game, alert: boolean): Verdict | null {
   const type: ScamType | null = v.kind === 'INSIDE' ? 'INSIDE_JOB' : side?.type ?? null;
   if (type && !g.cases.includes(type)) g.cases.push(type);
   g.rows.push({
-    title: v.kind === 'INSIDE' ? 'The game itself' : `${person(v.who).name}, ${person(v.who).org}`,
+    title: v.kind === 'INSIDE' ? 'The game itself' : person(v.who).org === person(v.who).name ? person(v.who).name : `${person(v.who).name}, ${person(v.who).org}`,
     scam, verdict, type, lost, rescued: 0,
     mismatches: v.kind === 'CALLER' ? mismatchesOf(g, v) : [],
     lesson: v.kind === 'INSIDE' ? 'A familiar look is not proof. The game promised never to ask for anything on your desk.'

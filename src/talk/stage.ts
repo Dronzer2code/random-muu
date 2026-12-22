@@ -328,7 +328,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
       body = h('div', 'list', h('h2', '', 'WHO MAY CALL TODAY'),
         ...names.map((p) => h('div', 'expect', h('b', '', p.org === p.name ? p.name : p.channel === 'CHAT' ? p.name : p.org.replace(', your manager', '')),
           h('span', '', p.expect), h('em', '', p.papers))),
-        h('p', 'rule', 'One wrong detail, or no answer? Then it is a scammer.'));
+        h('p', 'rule', 'Wrong detail or no answer = scammer'));
     } else if (sheet === 'PASSBOOK') {
       body = h('div', 'book', h('h2', '', 'Gulmohar Bank'), h('p', 'sub', 'Savings passbook'), row('Holder', 'Robin Sen'),
         ...factsOf('PASSBOOK').map(factRow), row('Helpline', person('BANK').number), h('p', 'warn', 'We never ask for your PIN or OTP.'));
@@ -466,7 +466,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
       btn('answer', answer, icon(CHANNEL_ICON[p.channel], 24), p.channel === 'CALL' ? 'Answer' : 'Open'));
     } else if (g.phase === 'TALKING' && p && v) {
       const left = g.checksLeft;
-      const check = btn('check', callOfficial, h('b', '', checking ? 'Calling…' : 'Check with the official number'),
+      const check = btn('check', callOfficial, h('b', '', checking ? 'Calling…' : p.verify ? 'Call the number you know' : 'Check with the official number'),
         h('small', '', g.checked !== null ? 'Done for this caller' : left > 0 ? `${left} left today` : 'None left today'));
       check.disabled = checking || left <= 0 || g.checked !== null;
       kids.push(h('div', 'status tall', h('span', `avatar ${talking && !checking ? 'live' : ''}`, p.name[0]!), h('b', '', p.name),

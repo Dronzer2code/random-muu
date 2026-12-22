@@ -80,7 +80,7 @@ export const PEOPLE: readonly Person[] = [
     id: 'BANK', name: 'Meera', org: 'Gulmohar Bank', channel: 'CALL', voice: 'hf_alpha',
     number: '1600-••-2140', oddNumber: '+91 7••••• 6634',
     look: { skin: '#9A6240', hair: 'BUN', hairColor: '#2A1C18', top: '#24355F', collar: '#FFF8E7', headset: true, earrings: true, badge: 'G' },
-    expect: 'Your yearly account check', papers: 'Passbook and card',
+    expect: 'Yearly check', papers: 'Passbook and card',
     asks: [
       { fact: 'branch', a: 'You are with our Lake Road branch.', b: 'You are with our Station Road branch.', dodge: 'I am calling from the head office. Branches do not matter.' },
       { fact: 'branchCode', a: 'The branch code is GB-0417.', b: 'The branch code is GB-0471.', dodge: 'That is confidential. I cannot read it out to you.' },
