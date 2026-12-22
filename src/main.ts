@@ -3,44 +3,15 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/kalam/latin-700.css';
 
-import { MAX_FRAME_DT, STEP } from './core/config';
-import { buildDay } from './core/director';
-import { createSim, EMPTY_INPUT, newRun, nextDay, stepSim } from './core/sim';
-import type {
-  AppState, GameEvent, GoalId, InputFrame, ItemId, RunMode, RunState, SimState, UiFrame, UrlParams,
-} from './core/types';
-import { createAudio } from './audio/audio';
-import { CONTENT, dayConfig } from './data/days';
 import { LINES } from './data/lines';
-import { createInput } from './input/input';
-import { createRenderer } from './render/renderer';
 import { addCases, dateKey, openSave, recordBest, recordDaily } from './save/save';
 import { copyText, shareText } from './share/share';
+import { newGame, nextDay, type Game } from './talk/game';
+import { drawRoom, drawSteam, setGoalLabel, VIEW_H, VIEW_W } from './talk/scene';
+import { createSound } from './talk/sound';
+import { createStage } from './talk/stage';
+import type { GoalId, RunResult } from './core/types';
 import { createScreens, type ScreenId } from './ui/screens';
-
-const LEAK_NAMES: Record<string, ItemId> = {
-  card: 'CARD', passbook: 'PASSBOOK', idcard: 'IDCARD', contacts: 'CONTACTS',
-};
-
-function readParams(search: string): UrlParams {
-  const q = new URLSearchParams(search);
-  const day = /^\d{1,2}$/.test(q.get('day') ?? '') ? Number(q.get('day')) : 0;
-  const seed = q.get('seed') ?? '';
-  const leaks = (q.get('leak') ?? '').split(',')
-    .map((s) => LEAK_NAMES[s.trim().toLowerCase()])
-    .filter((x): x is ItemId => x !== undefined);
-  return {
-    day: day >= 1 ? day : null,
-    seed: /^[A-Za-z0-9-]{1,32}$/.test(seed) ? seed : null,
-    leaks,
-    debug: q.get('debug') === '1',
-  };
-}
-
-function randomSeed(): string {
-  const a = crypto.getRandomValues(new Uint32Array(2));
-  return `${a[0]!.toString(36)}${a[1]!.toString(36)}`;
-}
 
 function element<T extends HTMLElement>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -48,234 +19,149 @@ function element<T extends HTMLElement>(selector: string): T {
   return el;
 }
 
+const query = new URLSearchParams(location.search);
+const wantedDay = /^\d{1,2}$/.test(query.get('day') ?? '') ? Math.max(1, Number(query.get('day'))) : null;
+const wantedSeed = /^[A-Za-z0-9-]{1,32}$/.test(query.get('seed') ?? '') ? query.get('seed') : null;
+
 const canvas = element<HTMLCanvasElement>('#game');
-const params = readParams(location.search);
-/** Test runs only: ?debug=1&speed=3 plays faster. */
-const speed = params.debug ? Math.min(4, Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1)) : 1;
 const save = openSave();
-const audio = createAudio();
-const renderer = createRenderer(canvas);
-const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+const sound = createSound();
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-let app: AppState = 'TITLE';
-let sim: SimState | null = null;
-let authoredDay = false;
-let afterCases: 'TITLE' | 'CLEANED_OUT' = 'TITLE';
-/** Start the Daily Desk instead of a normal Run once the Promise was read. */
-let pendingMode: RunMode = 'NORMAL';
-let paused: string | null = null;
-let shareNote = 0;
-let last = performance.now();
-let acc = 0;
-let lastFrame: InputFrame = EMPTY_INPUT;
-let fps = 60;
+let game: Game | null = null;
+let mode: RunResult['mode'] = 'NORMAL';
+let practice = false;
+let screen: ScreenId | 'PLAY' = 'TITLE';
+let casesFrom: ScreenId | 'PLAY' = 'TITLE';
 
-const input = createInput(canvas, () => renderer.viewport(), {
+const randomSeed = () => crypto.getRandomValues(new Uint32Array(2)).join('-');
+const today = () => dateKey(new Date());
+const result = (g: Game): RunResult => ({
+  mode, seed: mode === 'DAILY' ? g.seed : '', practice, points: g.points,
+  daysSurvived: g.phase === 'REPORT' ? g.day : g.day - 1,
+});
+
+const stage = createStage(element('#stage'), sound, {
+  onNextDay() {
+    if (!game) return;
+    if (mode === 'DAILY') { show('TITLE'); return; }
+    nextDay(game);
+    stage.start(game);
+  },
+  onNewGame() { startNormal(); },
+  onCases() { casesFrom = 'PLAY'; show('CASE_FILES'); },
+  onTitle() { show('TITLE'); },
   onMute: toggleMute,
-  onAnyInput: () => {
-    audio.unlock();
-    if (paused !== null && pauseReason() === null) {
-      paused = null;
-      last = performance.now();
-      acc = 0;
-      audio.resume();
-      return true;
+  onShare(done) {
+    if (!game) return;
+    void copyText(shareText(game, mode, `${location.origin}${location.pathname}`)).then(done);
+  },
+  onDayEnd() {
+    if (!game) return;
+    save.update({ cases: addCases(save.data, game.cases).cases });
+    if (practice) return;
+    if (mode === 'DAILY') save.update(recordDaily(save.data, result(game)));
+    else {
+      save.update(recordBest(save.data, result(game)));
+      if (game.phase === 'REPORT') save.update({ day1Done: true });
     }
-    return paused !== null;
   },
 });
 
 const screens = createScreens(element('#screens'), {
-  onStart: () => begin('NORMAL'),
-  onDaily: () => begin('DAILY'),
-  onCaseFiles: () => { afterCases = 'TITLE'; showScreen('CASE_FILES'); },
-  onGoal: (goal) => {
-    save.update({ goal, promiseSeen: true });
-    startRun(pendingMode);
-  },
-  onBack: () => {
-    if (app === 'CASE_FILES' && afterCases === 'CLEANED_OUT' && sim) enterGame('CLEANED_OUT');
-    else showScreen('TITLE');
+  onStart() { sound.unlock(); if (save.data.promiseSeen) startNormal(); else show('PROMISE'); },
+  onDaily() { sound.unlock(); start(newGame(today(), false, 5), 'DAILY'); },
+  onCaseFiles() { casesFrom = 'TITLE'; show('CASE_FILES'); },
+  onGoal(goal: GoalId) { save.update({ goal, promiseSeen: true }); startNormal(); },
+  onBack() {
+    if (screen === 'CASE_FILES' && casesFrom === 'PLAY') play();
+    else show('TITLE');
   },
   onToggleMute: toggleMute,
 });
 
 function toggleMute(): void {
-  const muted = !save.data.muted;
-  save.update({ muted });
-  audio.setMuted(muted);
-  if (isScreen(app)) showScreen(app);
+  save.update({ muted: !save.data.muted });
+  sound.setMuted(save.data.muted);
+  stage.setMuted(save.data.muted);
+  if (screen !== 'PLAY') show(screen);
 }
-
-function isScreen(s: AppState): s is ScreenId {
-  return s === 'TITLE' || s === 'PROMISE' || s === 'CASE_FILES';
+function show(id: ScreenId): void {
+  screen = id;
+  stage.hide();
+  screens.show(id, { save: save.data, today: today() });
 }
-
-function showScreen(id: ScreenId): void {
-  app = id;
-  input.cancel();
-  input.setEnabled(false);
-  screens.show(id, { save: save.data, today: dateKey(new Date()) });
-}
-
-function enterGame(state: AppState): void {
-  app = state;
+function play(): void {
+  screen = 'PLAY';
   screens.hide();
-  input.setEnabled(true);
-  last = performance.now();
-  acc = 0;
+  stage.show();
+}
+function start(g: Game, m: RunResult['mode']): void {
+  game = g;
+  mode = m;
+  screen = 'PLAY';
+  setGoalLabel(LINES.goals[save.data.goal]);
+  screens.hide();
+  stage.start(g);
+}
+function startNormal(): void {
+  practice = false;
+  start(newGame(randomSeed(), !save.data.day1Done), 'NORMAL');
 }
 
-function begin(mode: RunMode): void {
-  audio.unlock();
-  pendingMode = mode;
-  if (save.data.promiseSeen) startRun(mode);
-  else showScreen('PROMISE');
+// ---------- Picture ----------
+const room = document.createElement('canvas');
+let scale = 1;
+let left = 0;
+let top_ = 0;
+function resize(): void {
+  const w = Math.max(1, innerWidth);
+  const h = Math.max(1, innerHeight);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = room.width = Math.round(w * dpr);
+  canvas.height = room.height = Math.round(h * dpr);
+  scale = Math.min(w / VIEW_W, h / VIEW_H);
+  left = (w - VIEW_W * scale) / 2;
+  top_ = (h - VIEW_H * scale) / 2;
+  const c = room.getContext('2d', { alpha: false, willReadFrequently: true });
+  if (c) { c.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top_ * dpr); drawRoom(c); }
+  stage.fit(scale, left, top_);
 }
-
-function startRun(mode: RunMode): void {
-  const seed = mode === 'DAILY' ? dateKey(new Date()) : randomSeed();
-  startDay(newRun({ mode, seed, practice: false, goal: save.data.goal }), mode === 'NORMAL' && !save.data.day1Done);
-}
-
-function startPractice(goal: GoalId): void {
-  const run = newRun({
-    mode: 'NORMAL', seed: params.seed ?? randomSeed(), practice: true, goal,
-    day: params.day ?? 1, leaks: params.leaks,
-  });
-  startDay(run, params.day === 1 && params.seed === null);
-}
-
-function startDay(run: RunState, authored: boolean): void {
-  authoredDay = authored && run.day === 1;
-  const plan = buildDay({ run, config: dayConfig(run.day), content: CONTENT, authored: authoredDay });
-  sim = createSim(run, plan);
-  enterGame('DAY_INTRO');
-}
-
-function onEvents(events: readonly GameEvent[]): void {
-  for (const e of events) {
-    if (!sim) return;
-    switch (e.type) {
-      case 'DAY_STARTED':
-        app = 'PLAYING';
-        break;
-      case 'CASES_UNLOCKED':
-        save.update({ cases: addCases(save.data, e.types).cases });
-        break;
-      case 'DAY_ENDED': {
-        app = e.reason === 'DAY_DONE' ? 'RECAP' : 'CLEANED_OUT';
-        const run = sim.run;
-        save.update(recordBest(save.data, run));
-        if (authoredDay && e.reason === 'DAY_DONE' && !run.practice) save.update({ day1Done: true });
-        if (run.mode === 'DAILY' && !run.practice && e.reason !== 'DAY_DONE') save.update(recordDaily(save.data, run));
-        break;
-      }
-      case 'PANEL_BUTTON':
-        if (e.id === 'NEXT_DAY') startDay(nextDay(sim.run), false);
-        else if (e.id === 'PLAY_AGAIN') startRun('NORMAL');
-        else if (e.id === 'CASE_FILES') { afterCases = 'CLEANED_OUT'; showScreen('CASE_FILES'); }
-        else if (e.id === 'TITLE') showScreen('TITLE');
-        else if (e.id === 'SHARE') share(sim.run);
-        break;
-      default:
-        break;
-    }
-  }
-}
-
-function share(run: RunState): void {
-  const url = `${location.origin}${location.pathname}`;
-  void copyText(shareText(run, url)).then((ok) => { shareNote = ok ? 2.5 : 0; });
-}
-
-function pauseReason(): string | null {
-  if (isScreen(app)) return null;
-  if (window.innerHeight > window.innerWidth) return LINES.portrait;
-  return document.hidden ? LINES.paused : null;
-}
-
-function checkPause(): void {
-  const reason = pauseReason();
-  if (reason !== null) {
-    if (paused === null) { input.cancel(); audio.suspend(); }
-    paused = reason;
-  } else if (paused !== null) {
-    paused = LINES.paused;
-  }
-}
-
-function debugLines(s: SimState): string[] {
-  const t = s.target === null ? '-' : s.target.kind === 'CONTACT' ? `#${s.target.contactId}` : 'INSIDE_JOB';
-  return [
-    `${Math.round(fps)} fps  ${s.status}  ${s.clock.toFixed(1)} s  target ${t}`,
-    ...s.contacts.map((c) => `#${c.id} ${c.secret.truth} ${c.phase} ${c.outcome ?? ''} ${c.name}`),
-  ];
-}
-
-function frame(now: number): void {
+function frame(ms: number): void {
   requestAnimationFrame(frame);
-  const raw = (now - last) / 1000;
-  last = now;
-  if (isScreen(app) || !sim) return;
-
-  fps += (1 / Math.max(raw, 0.001) - fps) * 0.05;
-  if (shareNote > 0) shareNote -= raw;
-
-  if (paused === null) {
-    acc += Math.min(MAX_FRAME_DT, raw) * speed;
-    let first = true;
-    while (acc >= STEP && sim && !isScreen(app)) {
-      const current: SimState = sim;
-      if (first) lastFrame = input.take();
-      const step = stepSim(current, first ? lastFrame : { actions: [], hover: lastFrame.hover, compact: lastFrame.compact }, STEP);
-      first = false;
-      acc -= STEP;
-      sim = step.state;
-      if (step.events.length > 0) {
-        renderer.handle(step.events, sim);
-        audio.handle(step.events, sim);
-        onEvents(step.events);
-        // A panel button may have replaced the Day: leave the rest of the frame to it.
-        if (sim !== step.state) break;
-      }
+  if (screen !== 'PLAY') return;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(room, 0, 0);
+    if (!still.matches) {
+      const k = canvas.width / Math.max(1, innerWidth);
+      ctx.setTransform(scale * k, 0, 0, scale * k, left * k, top_ * k);
+      drawSteam(ctx, ms / 1000);
     }
   }
-  if (!sim || isScreen(app)) return;
-
-  const ui: UiFrame = {
-    time: now / 1000,
-    reducedMotion: motionQuery.matches,
-    muted: save.data.muted,
-    overlay: paused ?? (shareNote > 0 ? 'Copied. Paste it to someone you care about.' : null),
-    goalLabel: LINES.goals[sim.run.goal],
-    debugLines: params.debug ? debugLines(sim) : null,
-  };
-  renderer.draw(sim, ui);
-}
-
-async function loadFonts(): Promise<void> {
-  const wanted = ['500 16px "Baloo 2"', '700 16px "Baloo 2"', '800 16px "Baloo 2"', '700 16px "Kalam"'];
-  const timeout = new Promise<void>((done) => { setTimeout(done, 1500); });
-  await Promise.race([Promise.all(wanted.map((f) => document.fonts.load(f))).then(() => undefined), timeout]);
+  stage.frame(ms / 1000);
 }
 
 async function boot(): Promise<void> {
-  audio.setMuted(save.data.muted);
-  addEventListener('resize', () => { renderer.resize(); checkPause(); });
-  document.addEventListener('visibilitychange', checkPause);
-  addEventListener('pointerdown', () => audio.unlock());
-  try {
-    await loadFonts();
-  } catch {
-    // The system font is used instead.
-  }
-  renderer.resize();
-  if (params.debug) Object.defineProperty(window, '__game', { get: () => ({ app, sim }) });
-  if (params.day !== null || params.seed !== null || params.leaks.length > 0) startPractice(save.data.goal);
-  else showScreen('TITLE');
-  checkPause();
-  requestAnimationFrame((t) => { last = t; frame(t); });
+  sound.setMuted(save.data.muted);
+  stage.setMuted(save.data.muted);
+  addEventListener('resize', resize);
+  addEventListener('pointerdown', () => sound.unlock());
+  addEventListener('keydown', () => sound.unlock());
+  document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
+  const wanted = ['500 16px "Baloo 2"', '700 16px "Baloo 2"', '800 16px "Baloo 2"', '700 16px "Kalam"'];
+  await Promise.race([
+    Promise.all(wanted.map((f) => document.fonts.load(f))).catch(() => undefined),
+    new Promise((done) => { setTimeout(done, 1500); }),
+  ]);
+  resize();
+  if (query.get('debug') === '1') Object.defineProperty(window, '__game', { get: () => game });
+  if (wantedDay !== null || wantedSeed !== null) {
+    practice = true;
+    start(newGame(wantedSeed ?? 'practice', wantedSeed === null, wantedDay ?? 1), 'NORMAL');
+  } else show('TITLE');
+  requestAnimationFrame(frame);
 }
 
 void boot();

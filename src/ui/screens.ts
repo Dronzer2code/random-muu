@@ -176,7 +176,7 @@ export function createScreens(root: HTMLElement, h: ScreenHandlers): Screens {
       alert,
       el('section', 'card',
         heading('logo', SCREENS.title),
-        el('p', 'lead', 'Check the details. Hand it over, or hit the button.'),
+        el('p', 'lead', 'Talk to them. Check the details. Real, or a scammer?'),
         start,
         more,
         el('div', 'foot', soundButton(save.muted), el('p', 'note', best)),

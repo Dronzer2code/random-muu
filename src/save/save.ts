@@ -1,6 +1,7 @@
 // file: src/save/save.ts
-import type { GoalId, RunState, SaveData, ScamType } from '../core/types';
-import { SAVE_KEY } from '../core/config';
+import type { GoalId, RunResult, SaveData, ScamType } from '../core/types';
+
+export const SAVE_KEY = 'whos-asking.save.v1';
 
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 export interface SaveStore {
@@ -92,14 +93,14 @@ export function addCases(d: SaveData, types: readonly ScamType[]): SaveData {
   return { ...d, cases: [...new Set([...d.cases, ...types])] };
 }
 
-export function recordBest(d: SaveData, run: RunState): SaveData {
+export function recordBest(d: SaveData, run: RunResult): SaveData {
   if (run.practice) return d;
   const better = run.daysSurvived > d.bestDays
     || (run.daysSurvived === d.bestDays && run.points > d.bestPoints);
   return better ? { ...d, bestDays: run.daysSurvived, bestPoints: run.points } : d;
 }
 
-export function recordDaily(d: SaveData, run: RunState): SaveData {
+export function recordDaily(d: SaveData, run: RunResult): SaveData {
   if (run.practice || run.mode !== 'DAILY' || d.daily.lastDate === run.seed) return d;
   const inARow = d.daily.lastDate === previousDate(run.seed);
   return {

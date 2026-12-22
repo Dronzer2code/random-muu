@@ -1,19 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_KEY } from '../src/core/config';
-import type { RunState } from '../src/core/types';
+import type { RunResult } from '../src/core/types';
 import {
-  addCases, dateKey, defaultSave, openSave, parseSave, previousDate, recordBest, recordDaily,
+  addCases, dateKey, defaultSave, openSave, parseSave, previousDate, recordBest, recordDaily, SAVE_KEY,
 } from '../src/save/save';
 import type { StorageLike } from '../src/save/save';
 
-const makeRun = (patch: Partial<RunState> = {}): RunState => ({
-  mode: 'NORMAL', seed: 'abc', practice: false, day: 3, daysSurvived: 2, money: 0, points: 500,
-  streak: 0, bestStreak: 0, goal: 0,
-  leaks: { CARD: false, PASSBOOK: false, IDCARD: false, CONTACTS: false },
-  stats: { wins: 0, falseAlerts: 0, gotPast: 0, rescued: 0, missed: 0 },
+const makeRun = (patch: Partial<RunResult> = {}): RunResult => ({
+  mode: 'NORMAL', seed: 'abc', practice: false, daysSurvived: 2, points: 500,
   ...patch,
 });
-const daily = (seed: string, patch: Partial<RunState> = {}) => makeRun({ mode: 'DAILY', seed, ...patch });
+const daily = (seed: string, patch: Partial<RunResult> = {}) => makeRun({ mode: 'DAILY', seed, ...patch });
 
 describe('parseSave', () => {
   it.each([null, '', '{oops', 'null', '[]', '7', '{"version":2,"bestDays":9}'])('gives defaults for %j', (raw) => {
