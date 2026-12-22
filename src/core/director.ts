@@ -23,6 +23,10 @@ export interface BuildDayArgs {
 const MARGIN = 0.1;
 /** Latest planned Inside Job, seconds before DAY_TIME. */
 const INSIDE_LATEST = 10;
+/** An Inside Job alone at the end of the LAPTOP list waits at least this long. */
+const INSIDE_EARLIEST = 18;
+/** A fake result is only believable near closing time, so these open last. */
+const END_OF_DAY: readonly InsideJobDef['variant'][] = ['FAKE_RESULTS', 'FAKE_BADGE'];
 const ATTEMPTS = 30;
 const DEVICES: readonly Device[] = ['PHONE', 'LAPTOP'];
 
@@ -170,7 +174,7 @@ function pickContacts(
 
 /** Arrival times per def (a def can come twice). The key null stands for the Inside Job. */
 function schedule(
-  defs: readonly ContactDef[], config: DayConfig, day: number, inside: boolean, rng: Rng,
+  defs: readonly ContactDef[], config: DayConfig, day: number, inside: InsideJobDef | null, rng: Rng,
 ): Map<ContactDef | null, number[]> {
   const times = new Map<ContactDef | null, number[]>();
   const put = (d: ContactDef | null, t: number) => times.set(d, [...(times.get(d) ?? []), t]);
@@ -181,8 +185,11 @@ function schedule(
       rng.shuffle(own).forEach((d, i) => put(d, slots[i].at));
       continue;
     }
-    if (inside && device === 'LAPTOP') own.push(null);
     const list = rng.shuffle(own);
+    const late = inside !== null && END_OF_DAY.includes(inside.variant);
+    if (inside && device === 'LAPTOP') {
+      list.splice(late ? list.length : rng.int(Math.min(1, list.length), list.length), 0, null);
+    }
     let t = firstArrival(device);
     let slack = Infinity;
     const base = list.map((d) => {
@@ -192,7 +199,14 @@ function schedule(
       return at;
     });
     const shift = list.map(() => (rng.next() * Math.max(0, slack)) / 2).sort((x, y) => x - y);
-    list.forEach((d, i) => put(d, base[i] + shift[i]));
+    list.forEach((d, i) => {
+      let at = base[i] + shift[i];
+      // Nothing follows the last entry on this Device, so it can safely move later.
+      if (d === null && i === list.length - 1) {
+        at = Math.max(at, late ? DAY_TIME - INSIDE_LATEST - rng.next() * 4 : INSIDE_EARLIEST);
+      }
+      put(d, at);
+    });
   }
   if (config.slots && inside) put(null, config.insideJobAt ?? DAY1_INSIDE_JOB_AT);
   return times;
@@ -282,7 +296,7 @@ export function buildDay(args: BuildDayArgs): DayPlan {
       if (next.length > defs.length) defs = next;
     }
     const levels = rng.fork('levels');
-    const times = schedule(defs, config, run.day, insideDef !== null, rng.fork('schedule'));
+    const times = schedule(defs, config, run.day, insideDef, rng.fork('schedule'));
     for (const def of defs) {
       let level: MismatchLevel | null = null;
       if (def.truth === 'SCAM') {

@@ -57,6 +57,24 @@ describe('director', () => {
     }
   });
 
+  it('an Inside Job never opens the Day, and fake results come near closing time', () => {
+    let seen = 0;
+    for (let seed = 0; seed < 150; seed++) {
+      for (let day = 2; day <= 9; day++) {
+        const p = buildDay({ run: { mode: 'NORMAL', seed: 's' + seed, day, leaks }, config: config(day), content, authored: false });
+        if (!p.insideJob) continue;
+        seen++;
+        const { at, def } = p.insideJob;
+        const late = def.variant === 'FAKE_RESULTS' || def.variant === 'FAKE_BADGE';
+        expect(at).toBeGreaterThan(late ? 55 : 12);
+        expect(at).toBeLessThanOrEqual(65);
+        const before = p.contacts.filter((c) => c.device === 'LAPTOP' && c.arriveAt < at).map((c) => c.arriveAt);
+        if (before.length) expect(at - Math.max(...before)).toBeGreaterThan(slotTime(day, 'LAPTOP') - 1e-6);
+      }
+    }
+    expect(seen).toBeGreaterThan(400);
+  });
+
   it('buildTag and applyLeakToTag', () => {
     const [bank, a] = ORGS;
     const row = (o: OrgDef): CheckSheetRow => ({ ...o, greyed: false, mark: 'NONE' });
