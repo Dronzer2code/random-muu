@@ -56,7 +56,7 @@ const stage = createStage(element('#stage'), sound, {
   onCases() { casesFrom = 'PLAY'; show('CASE_FILES'); },
   onTitle() { show('TITLE'); },
   onMute() { setMuted(!save.data.muted); },
-  onMenu: openMenu,
+  onMenu() { openMenu(); },
   onShare(done) {
     if (!game) return;
     void copyText(shareText(game, mode, `${location.origin}${location.pathname}`)).then(done);
@@ -82,6 +82,7 @@ const screens = createScreens(element('#screens'), {
     if (game.phase === 'REPORT') { nextDay(game); begin(game); } else play();
   },
   onSettings() { sound.unlock(); openMenu(); },
+  onHowTo() { sound.unlock(); openMenu(true); },
   onCaseFiles() { casesFrom = 'TITLE'; show('CASE_FILES'); },
   onGoal(goal: GoalId) { save.update({ goal, promiseSeen: true }); startNormal(); },
   onBack() {
@@ -109,11 +110,12 @@ const menu = createMenu(element('#app'), {
     if (screen === 'PLAY') stage.resume();
   },
 });
-function openMenu(): void {
+function openMenu(how = false): void {
   const playing = screen === 'PLAY' && game !== null;
   if (playing) stage.pause();
   menu.open({
     save: save.data,
+    how,
     game: playing ? { where: whereIs(game!), restart: mode === 'NORMAL' && game!.phase !== 'REPORT' && game!.phase !== 'BROKE' } : null,
   });
 }

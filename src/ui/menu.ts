@@ -13,6 +13,8 @@ export interface MenuHandlers {
 }
 export interface MenuData {
   save: Readonly<SaveData>;
+  /** Opens only the rules. */
+  how: boolean;
   /** null: opened from the home screen. */
   game: { where: string; restart: boolean } | null;
 }
@@ -73,10 +75,10 @@ export function createMenu(root: HTMLElement, h: MenuHandlers): Menu {
     return el('section', 'settings', ...rows);
   }
 
-  function howTo(back: () => void): HTMLElement {
+  function howTo(back: () => void, label: string): HTMLElement {
     return el('section', 'how',
       el('ol', '', ...STEPS.map(([name, text]) => el('li', '', el('b', '', name), el('span', '', text)))),
-      button('btn', back, 'Back'));
+      button('btn main', back, label));
   }
 
   return {
@@ -106,11 +108,11 @@ export function createMenu(root: HTMLElement, h: MenuHandlers): Menu {
       };
       const showHow = () => {
         title.textContent = 'How to play';
-        body.replaceChildren(howTo(showMain));
+        body.replaceChildren(data.how ? howTo(() => box.close(), 'Got it') : howTo(showMain, 'Back'));
         body.className = 'body one';
         body.querySelector('button')?.focus();
       };
-      showMain();
+      if (data.how) showHow(); else showMain();
       box.append(el('header', '', title, el('p', '', game?.where ?? ''), close), body);
       box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
       box.addEventListener('close', () => { box.remove(); dialog = null; h.onClose(); });
