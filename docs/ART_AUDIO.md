@@ -1,5 +1,7 @@
 # ART_AUDIO.md
 
+> **Changed on Dec 22 2026, 14:20 IST.** This document describes the first version (hands reaching out, 70-second timer), kept in the git history up to commit 2862d84. The published game is turn-based: one caller at a time, questions, papers, no clock. See `README.md` and `src/talk/`. The safety rules in `DECISIONS.md` still apply.
+
 ## PURPOSE
 
 Look, layout, motion and sound of **WHO'S ASKING?**, precise enough to be drawn in Canvas 2D code and synthesized in Web Audio without any image or audio file. For the agents that write `src/render/*`, `src/audio/audio.ts`, `src/ui/ui.css` and the hit areas in `src/input/input.ts`.

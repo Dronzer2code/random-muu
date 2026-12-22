@@ -1,7 +1,6 @@
 # WHO'S ASKING?
 
-Your desk, your phone, your laptop, one big red button, and hands reaching out of the screens.
-Some are real. Some want everything.
+The phone rings. Is it really your bank? Talk to them, ask questions, check your papers, then decide.
 
 **Play in the browser:** https://dronzer2code.github.io/random-muu/
 
@@ -15,27 +14,21 @@ The first Day of the game contains two contacts that my family and I really get:
 
 ## How to play
 
-Everyone who contacts you is a hand in a costume, reaching for something on your desk.
+Callers come one at a time, by phone, video call, message or mail. There is no clock.
 
-1. **Turn over the ID tag:** tap it to see FROM (number or email), REF (reference) and ASKS (what they want).
-2. **Compare it with your check sheet.** It has the real details. Tap a field to light up its column.
-3. **Lock in your answer** before the hand arrives:
-   - Name on the sheet and all three match: it is real. Drag what was asked into the hand.
-   - Anything does not match, or the name is not on the sheet: press **SCAMMER ALERT**.
-4. **A scammer got past you?** Type **1930** before the time runs out.
+1. **Answer.** They say who they are and what they want. The callers on the phone and on video have recorded voices.
+2. **Ask.** Which branch am I with? What is my order ID? Which card do I have? What do you need from me? Can I call you back?
+3. **Compare** what they say with your own papers: passbook, card, ID card, contacts book, and the orders, bills and mail on your laptop.
+4. **Not sure?** Check with the official number. You can do that twice a day.
+5. **Decide:** press **IT'S REAL** or **SCAMMER ALERT**.
 
-One matching detail is not proof: scammers may know your reference or copy a name. Alerting on a real caller costs money too. Every day brings a new scam. How many days can you last?
+A real caller gets every detail right. A scammer always has at least one wrong detail, or no answer. A correct phone number alone proves nothing, because numbers can be faked.
 
-| Action | Mouse or touch | Key |
-|---|---|---|
-| SCAMMER ALERT | Red button | Space |
-| Turn over the ID tag, light up a column | Tap the tag, tap a field | |
-| Switch target | Tap the phone, laptop or hand | Tab |
-| Helpline | Phone keypad | 1 9 3 0 |
-| Close a panel | Small X | X |
-| Mute | | M |
+Alerting on a real caller costs money too. If a scammer fools you, dial **1930** on the phone to get part of the money back.
 
-On a phone, play in landscape.
+Days 1 to 4 are written by hand. From Day 5 on, the callers are mixed new every day. There are 16 scams to find for your Case Files.
+
+Play with a mouse or by touch. On a phone, turn it to landscape. Sound on is best, but every line is also shown as text.
 
 ## What the game does with your data
 
@@ -62,10 +55,14 @@ npm test
 npm run build
 ```
 
-`?day=2` opens a Day directly. `?leak=contacts` starts with the contacts diary already stolen.
+`?day=2` opens a Day directly.
 
 ## How it was made
 
-TypeScript, Vite and Canvas 2D, no game engine. Art is drawn in code, sound is synthesized with Web Audio. Fonts: Baloo 2 and Kalam through Fontsource.
+TypeScript, Vite, HTML and Canvas 2D, no game engine. Art is drawn in code, sound effects are synthesized with Web Audio. Fonts: Baloo 2 and Kalam through Fontsource.
 
-The concept, decisions and playtesting are by the author. AI coding agents wrote most of the code and drafted texts. The planning documents are in `docs/`.
+The callers' voices are computer-generated. They were recorded before publishing with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), an open text-to-speech model. No real person was recorded or imitated.
+
+The turn-based question-and-check idea is inspired by the game "That's Not My Neighbor". No art, text or sound from it is used.
+
+The concept, decisions and playtesting are by the author. AI coding agents wrote most of the code and drafted texts. The planning documents are in `docs/`; most of them describe the first version, which had a timer.

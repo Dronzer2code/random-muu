@@ -1,5 +1,7 @@
 # DECISIONS.md
 
+> **Changed on Dec 22 2026, 14:20 IST.** This document describes the first version (hands reaching out, 70-second timer), kept in the git history up to commit 2862d84. The published game is turn-based: one caller at a time, questions, papers, no clock. See `README.md` and `src/talk/`. The safety rules in `DECISIONS.md` still apply.
+
 ## PURPOSE
 
 Canonical source of truth for the game **WHO'S ASKING?**

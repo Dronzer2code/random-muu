@@ -1,5 +1,7 @@
 # GAME_DESIGN.md
 
+> **Changed on Dec 22 2026, 14:20 IST.** This document describes the first version (hands reaching out, 70-second timer), kept in the git history up to commit 2862d84. The published game is turn-based: one caller at a time, questions, papers, no clock. See `README.md` and `src/talk/`. The safety rules in `DECISIONS.md` still apply.
+
 ## PURPOSE
 
 Design reasons, proofs and tuning help for the content of **WHO'S ASKING?**. The content itself is code: every text, Row, ID Tag, Day and Case File is in `src/data/`. If a text here and in `src/data/` differ, `src/data/` is right.
