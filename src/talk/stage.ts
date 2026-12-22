@@ -3,7 +3,7 @@ import './stage.css';
 import { CASES } from '../data/cases';
 import { FACTS, fact, type DocId, type FactId } from './facts';
 import {
-  ask, checkOfficial, current, decide, grade, next, papers, pickUp, questionsFor, rescue, sideOf,
+  ask, checkOfficial, current, decide, grade, next, notAsked, papers, pickUp, questionsFor, rescue, sideOf,
   type Game, type Question, type Visit,
 } from './game';
 import { OPERATOR, PEOPLE, person, type Person } from './people';
@@ -107,7 +107,8 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   let now = 0;
   let dialed = '';
   let checking = false;
-  let refused = 0;
+  /** The player was told once that there is more to ask this caller. */
+  let warned = false;
   let overlay: 'NONE' | 'INTRO' | 'REPORT' = 'NONE';
   let money = 0;
   let last: Question | null = null;
@@ -234,6 +235,17 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   function choose(alert: boolean): void {
     if (g.phase !== 'TALKING' || checking) return;
     const v = current(g);
+    const open = notAsked(g).length;
+    if (!alert && open > 0 && g.checked === null && !warned) {
+      warned = true;
+      hush();
+      play('blip');
+      speaker = 'You';
+      line = `Wait. I can ask about ${open} more detail${open === 1 ? '' : 's'}, and a phone number can be copied. If I am sure, I press IT'S REAL again.`;
+      shown = line.length;
+      renderAll();
+      return;
+    }
     const verdict = decide(g, alert);
     if (!verdict) return;
     hint = null;
@@ -249,7 +261,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
       overlay = 'NONE';
       hush();
       speaker = 'The game';
-      line = verdict === 'CAUGHT' ? 'You caught the game itself. Well done!' : 'We promised we would never ask. So who was asking?';
+      line = verdict === 'CAUGHT' ? 'You said no to the game itself. Well done! It promised never to ask.' : 'We promised we would never ask. So who was asking?';
       shown = line.length;
     } else {
       const p = person(v.who);
@@ -290,7 +302,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
     sheet = 'TODAY';
     hint = null;
     last = null;
-    refused = 0;
+    warned = false;
     dialed = '';
     speaker = '';
     line = '';
@@ -467,7 +479,7 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
   function result(): HTMLElement {
     const r = g.rows[g.rows.length - 1]!;
     const title = { CAUGHT: 'Scammer caught!', HELPED: 'Right, that was real.', FOOLED: `They took ${formatMoney(r.lost)}!`, FALSE_ALERT: `That one was real. ${formatMoney(r.lost)} late fee.` }[r.verdict];
-    const why = r.mismatches.slice(0, 2).map((m) => h('span', 'mis', `${m.label}: `, h('s', '', m.said), ` → ${m.yours}`));
+    const why = r.mismatches.slice(0, 2).map((m) => h('span', 'mis', `${m.seen ? '' : 'You did not ask. '}${m.label}: `, h('s', '', m.said), ` → ${m.yours}`));
     return h('div', `result ${r.verdict.toLowerCase()}`,
       h('div', '', h('b', '', title), ...why, h('p', '', g.atRisk > 0 ? 'Quick: dial 1930 on your phone to get some of it back.' : r.lesson)),
       btn('go', goOn, g.index + 1 >= g.visits.length || g.money <= 0 ? 'End the day' : 'Next caller'));
@@ -534,10 +546,11 @@ export function createStage(root: HTMLElement, sound: Sound, on: StageHandlers):
       g.day === 1 && h('p', 'vow', 'Our promise: this game will never ask you for anything on your desk.'), start);
   }
   function fakeReport(): HTMLElement {
-    const no = btn('go plain', () => { refused++; play('blip'); renderCover(); }, refused === 0 ? 'No, thanks' : 'Still no');
+    // Saying no is the right answer, just like the red button.
+    const no = btn('go plain', () => choose(true), 'No, thanks');
     return h('div', 'window report', h('header', '', h('h1', '', `Day ${g.day} complete`), h('p', '', 'Well done. One last step.')),
-      h('div', 'steal', h('b', '', refused === 0 ? 'Show your bank card to save your score' : refused === 1 ? 'Are you sure? Your score will be lost!' : 'Last chance! All your points will be deleted!'),
-        h('p', '', refused < 2 ? 'It takes one second.' : 'Just the card. Quickly, please.')),
+      h('div', 'steal', h('b', '', 'Show your bank card to save your score'),
+        h('p', '', 'It takes one second. Without it, all your points will be deleted!')),
       h('footer', '', btn('go', () => choose(false), 'Show my card'), no));
   }
   function report(): HTMLElement {

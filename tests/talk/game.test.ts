@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CASE_ORDER } from '../../src/data/cases';
 import { fact, FACTS, type FactId } from '../../src/talk/facts';
 import {
-  answerTo, ask, checkOfficial, current, DAYS, decide, grade, isScam, makeTruth, mismatchesOf, newGame, next, nextDay,
+  answerTo, ask, checkOfficial, current, DAYS, decide, grade, isScam, makeTruth, mismatchesOf, newGame, next, nextDay, notAsked,
   pickUp, planDay, questionsFor, rescue, START_MONEY, type Game,
 } from '../../src/talk/game';
 import { allVoiceLines, PEOPLE, voiceId } from '../../src/talk/people';
@@ -110,6 +110,26 @@ describe('a game', () => {
     expect(makeTruth('a', false)).not.toEqual(makeTruth('b', false));
     expect(makeTruth('a', false).name).toBe('a');
     expect(Object.keys(makeTruth('a', false))).toHaveLength(Object.keys(FACTS).length);
+  });
+});
+
+describe('details that were never asked', () => {
+  it('Day 4: Tara copies the number, and the result says what was not asked', () => {
+    const g = newGame('t', true, 4);
+    g.index = g.visits.findIndex((v) => v.kind === 'CALLER' && v.who === 'SIM');
+    pickUp(g);
+    expect(notAsked(g)).toContain('simReq');
+    expect(decide(g, false)).toBe('FOOLED');
+    expect(g.rows.at(-1)!.mismatches).toMatchObject([{ label: 'Request no.', seen: false }]);
+  });
+  it('an asked detail counts as seen', () => {
+    const g = newGame('t', true, 4);
+    g.index = g.visits.findIndex((v) => v.kind === 'CALLER' && v.who === 'SIM');
+    pickUp(g);
+    ask(g, 'simReq');
+    expect(notAsked(g)).not.toContain('simReq');
+    decide(g, true);
+    expect(g.rows.at(-1)!.mismatches[0]!.seen).toBe(true);
   });
 });
 

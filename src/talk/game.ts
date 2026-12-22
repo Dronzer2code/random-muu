@@ -27,7 +27,11 @@ export type AnyVisit = Visit | InsideVisit;
 
 export type Question = FactId | 'WANT' | 'BACK';
 export type Verdict = 'CAUGHT' | 'HELPED' | 'FOOLED' | 'FALSE_ALERT';
-export interface Mismatch { label: string; said: string; yours: string }
+export interface Mismatch {
+  label: string; said: string; yours: string;
+  /** false: the player never asked for this detail, so they could not see it. */
+  seen: boolean;
+}
 export interface Row {
   title: string; scam: boolean; verdict: Verdict; type: ScamType | null;
   mismatches: Mismatch[]; lesson: string; lost: number; rescued: number;
@@ -193,12 +197,19 @@ export function checkOfficial(g: Game): boolean | null {
 export function mismatchesOf(g: Game, v: Visit): Mismatch[] {
   const p = person(v.who);
   const out: Mismatch[] = [];
-  if (!v.goodNumber) out.push({ label: 'Number', said: p.oddNumber, yours: p.number });
+  if (!v.goodNumber) out.push({ label: 'Number', said: p.oddNumber, yours: p.number, seen: true });
   for (const { fact: id } of p.asks) {
     const claim = v.claims[id]!;
-    if (claim !== g.truth[id]) out.push({ label: fact(id).label, said: claim === 'dodge' ? 'no answer' : fact(id)[claim], yours: papers(g, id) });
+    if (claim !== g.truth[id]) out.push({ label: fact(id).label, said: claim === 'dodge' ? 'no answer' : fact(id)[claim], yours: papers(g, id), seen: g.notes.some((n) => n.q === id) });
   }
-  return out;
+  // What the player could see comes first.
+  return out.sort((a, b) => Number(b.seen) - Number(a.seen));
+}
+
+/** Details the player could still ask this caller for. */
+export function notAsked(g: Game): FactId[] {
+  const v = current(g);
+  return v.kind === 'CALLER' ? person(v.who).asks.map((a) => a.fact).filter((id) => !g.notes.some((n) => n.q === id)) : [];
 }
 
 export function decide(g: Game, alert: boolean): Verdict | null {
