@@ -144,7 +144,7 @@ All numbers live in `src/core/config.ts` under these names, so playtesting can c
 - Win: `WIN_POINTS = 100` plus `STREAK_BONUS = 25` per Win in a row before it, bonus capped at 100. A Legit Win also pays `ERRAND_REWARD = 1000`.
 - False Alert: `FALSE_ALERT_COST = 5000`, streak to 0, button jammed for `JAM_TIME = 4.0 s`.
 - Errand missed: `ERRAND_MISS_COST = 2000`, streak to 0.
-- Got Past: streak to 0, `GOT_PAST_FEE = 4000` at once (never refunded, not even by 1930), the thing is stolen, and the Golden Window opens. Final losses if not reversed: `LOSS_SLIP = 10000`, `LOSS_CARD = 8000`, `LOSS_PASSBOOK = 5000`, `LOSS_JAR = 10000`. IDCARD and CONTACTS cost no money but still create Leaks.
+- Got Past: streak to 0, `GOT_PAST_FEE = 5000` at once (never refunded, not even by 1930), the thing is stolen, and the Golden Window opens. Final losses if not reversed: `LOSS_SLIP = 10000`, `LOSS_CARD = 8000`, `LOSS_PASSBOOK = 5000`, `LOSS_JAR = 10000`. IDCARD and CONTACTS cost no money but still create Leaks.
 - Main score: Days survived. Second: points.
 
 ### 1930
