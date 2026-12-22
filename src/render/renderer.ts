@@ -225,7 +225,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   const ctx: Ctx = context;
 
   const background = document.createElement('canvas');
-  const backgroundCtx = background.getContext('2d', { alpha: false });
+  // willReadFrequently keeps it in main memory: a lost GPU buffer would leave the room black.
+  const backgroundCtx = background.getContext('2d', { alpha: false, willReadFrequently: true });
 
   const vp: Viewport = { scale: 1, offsetX: 0, offsetY: 0 };
   let cssW = 0;
@@ -291,10 +292,16 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     vp.scale = Math.min(cssW / VIEW_W, cssH / VIEW_H);
     vp.offsetX = (cssW - VIEW_W * vp.scale) / 2;
     vp.offsetY = (cssH - VIEW_H * vp.scale) / 2;
+    paintBackground();
+  }
+
+  function paintBackground(): void {
     if (!backgroundCtx) return;
     setStage(backgroundCtx, 0, 0);
     drawBackground(backgroundCtx);
   }
+  background.addEventListener('contextrestored', paintBackground);
+  canvas.addEventListener('contextrestored', paintBackground);
 
   function addFloat(text: string, x: number, y: number, fill: string): void {
     const f = floats[nextFloat % floats.length]!;
@@ -317,7 +324,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       delta > 0 ? COLORS.wall : COLORS.paper);
   }
 
-  /** Above the fingertips, left of PHONE and button. LAPTOP lines also stay left of the PHONE ID Tag. */
+  /** Above the fingertips, left of PHONE and button. Lines of LAPTOP and of active Contacts also stay left of the PHONE ID Tag. */
   function say(text: string, contactId: number, outcome: Outcome | null, tip: Vec2, device: Device | null): void {
     // A new line of the same Contact replaces the old one.
     let s = speeches[nextSpeech % speeches.length]!;
@@ -328,7 +335,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     s.outcome = outcome;
     s.x = tip.x;
     s.y = device === null ? tip.y : Math.max(452, Math.min(620, tip.y - 105));
-    s.maxX = device === 'LAPTOP' ? 640 : 994;
+    s.maxX = device === 'LAPTOP' || outcome === null ? 640 : 994;
     s.at = now;
     s.on = true;
   }
@@ -371,13 +378,13 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
           break;
         }
         case 'INSIDE_BUSTED':
-          say(SCAM_REACTIONS.INSIDE_JOB.caught, 0, 'CAUGHT', { x: 640, y: 470 }, null);
+          say(SCAM_REACTIONS.INSIDE_JOB.caught, 0, 'CAUGHT', { x: 770, y: 480 }, null);
           addFloat(`+${e.points}`, 640, 400, COLORS.wall);
           sirenAt = now;
           shake(7);
           break;
         case 'INSIDE_BURST':
-          say(SCAM_REACTIONS.INSIDE_JOB.gotPast, 0, 'GOT_PAST', { x: 640, y: 470 }, null);
+          say(SCAM_REACTIONS.INSIDE_JOB.gotPast, 0, 'GOT_PAST', { x: 770, y: 480 }, null);
           break;
         case 'STOLEN':
           lossAt = now;
@@ -394,7 +401,11 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
           else if (e.reason === 'REAL_PANEL') toast('realPanelDrop');
           break;
         case 'PANEL_OPENED':
-          if (view.status === 'ENDED') toastAt = NEVER;
+          // Nothing may lie over the Recap.
+          if (view.status === 'ENDED') {
+            toastAt = NEVER;
+            for (const s of speeches) s.on = false;
+          }
           break;
         default:
           break;
