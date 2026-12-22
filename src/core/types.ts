@@ -25,11 +25,10 @@ export type LegitType =
   | 'INSURANCE_SUPPORT' | 'SALARY_FORM' | 'JOB_INTERVIEW' | 'MAA_CALL'
   | 'FRIEND_SPLIT' | 'RENT';
 
-/** Who the Contact claims to be. Never says whether it is true. */
+/** Costume of the claimed name (table in ART_AUDIO.md). Never says whether the claim is true. */
 export type SleeveId =
-  | 'COURIER' | 'POWER' | 'BANK' | 'TELECOM' | 'INTERNET' | 'SHOP' | 'GAS'
-  | 'HOSPITAL' | 'INSURANCE' | 'OFFICE' | 'FAMILY' | 'FRIEND' | 'LANDLORD'
-  | 'BUYER' | 'OFFICER' | 'BROKER' | 'PRIZE';
+  | 'COURIER' | 'BANK' | 'POWER' | 'UNIFORM' | 'TELECOM' | 'INTERNET' | 'SHOP'
+  | 'HOSPITAL' | 'INSURANCE' | 'HR' | 'MAA' | 'FRIEND' | 'LANDLORD';
 
 // ---------- Core mechanic: Check Sheet and ID Tag ----------
 export type TagField = 'from' | 'ref' | 'asks';
@@ -45,6 +44,8 @@ export interface CheckSheetRow {
   mayAsk: readonly string[];
   /** The Item this Row needs was stolen. Only drawn grey: it does NOT change the truth rule. */
   greyed: boolean;
+  /** Set only by the answer to the Legit Contact of this Row. Also no effect on the truth rule. */
+  mark: 'NONE' | 'DONE' | 'MISSED';
 }
 
 export interface IdTag { from: string; ref: string; asks: string }
@@ -347,9 +348,9 @@ export interface Contact {
   decideTime: number;
   /** 0 to decideTime. */
   reachT: number;
-  /** Where the arm leaves the Device. */
-  start: Vec2;
-  /** Current position of the fingers. */
+  /** Points the Hand has passed, trail[0] = where the arm leaves the Device. Arm = trail + tip. */
+  trail: Vec2[];
+  /** Current position of the fingertips. */
   tip: Vec2;
   /** Remaining points to the goal, last one = goal. */
   path: Vec2[];
@@ -456,8 +457,6 @@ export interface PanelModel {
   dropHint: string | null;
   /** 0 to 3 buttons in the bottom row. */
   buttons: readonly PanelButton[];
-  /** PANEL_H_SMALL or PANEL_H_FULL. Top edge, width and header are always the same. */
-  height: number;
   /** Changes only after an Inside Job is answered. */
   reveal: 'NONE' | 'BUSTED' | 'BURST';
   /** Seconds since the panel opened, or since `reveal` changed. */
@@ -576,6 +575,11 @@ export interface InputFrame {
   /** true when the game area is shown less than COMPACT_BELOW_PX CSS pixels high. */
   compact: boolean;
 }
+
+/** What a Hand can reach for. */
+export type HandGoal = ItemId | 'JAR' | 'SLIP';
+/** Cubic curve: start, two control points, end. */
+export type Curve = readonly [Vec2, Vec2, Vec2, Vec2];
 
 /** Topmost thing under a point. */
 export type Hit =

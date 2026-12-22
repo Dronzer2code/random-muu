@@ -1,0 +1,302 @@
+/* file: src/ui/ui.css. Fonts are loaded in main.ts: Baloo 2 500, 700, 800 and Kalam 700. */
+:root {
+  --desk: #1f5c4d;
+  --teak: #8a4b2a;
+  --wall: #e9b44c;
+  --ink: #1b1b1e;
+  --paper: #fff8e7;
+  --manila: #e8dcc0;
+  --trust: #2b59c3;
+  --focus: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--desk);
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#screens {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  background: var(--desk);
+  color: var(--ink);
+  font: 500 17px/1.35 "Baloo 2", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+#screens[hidden] { display: none; }
+
+#screens :is(h1, h2, p, ul, dl, dd, blockquote) { margin: 0; padding: 0; }
+#screens h1 { outline: none; }
+
+/* ---------- Shared parts ---------- */
+.screen {
+  position: relative;
+  display: grid;
+  min-height: 100%;
+  padding:
+    max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.card {
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 0 0 0 4px var(--paper), 0 10px 0 4px rgb(27 27 30 / 0.22);
+}
+
+.btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 6px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: 700 18px/1.15 "Baloo 2", system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 0.1s, box-shadow 0.1s;
+  touch-action: manipulation;
+}
+.btn small { font-size: 14px; font-weight: 500; text-wrap: balance; }
+.btn:hover { background: #fbe9bf; }
+.btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
+
+.btn.main { background: var(--trust); color: var(--paper); font-size: 22px; }
+.btn.main:hover { background: #234ba8; }
+
+.btn.quiet {
+  flex-direction: row;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  font-size: 16px;
+}
+.btn.quiet:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.icon { width: 24px; height: 24px; }
+.note { font-size: 15px; }
+
+#screens button:focus-visible { outline: 4px solid var(--focus); outline-offset: 4px; }
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.foot .btn.quiet { margin-left: -10px; }
+
+/* ---------- TITLE ---------- */
+.title { align-items: center; }
+
+.title .card {
+  position: relative;
+  display: grid;
+  gap: clamp(10px, 2.4vh, 22px);
+  width: clamp(300px, 44vw, 640px);
+  margin-left: clamp(0px, 3vw, 120px);
+  padding: clamp(12px, 3.6vh, 40px) clamp(16px, 2.8vw, 40px);
+}
+.logo {
+  font-size: clamp(28px, 4.5vw, 70px);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.lead { font-size: clamp(16px, 1.7vw, 21px); line-height: 1.3; }
+.title .btn.main { min-height: clamp(48px, 9vh, 68px); font-size: clamp(22px, 2.2vw, 28px); }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; }
+.title .foot .note { text-align: right; }
+
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.alert {
+  position: absolute;
+  right: 4.5%;
+  bottom: 4%;
+  display: grid;
+  grid-template-columns: 100%;
+  justify-items: center;
+  width: clamp(116px, 27vh, 300px);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.alert svg { display: block; width: 100%; }
+.plate {
+  margin-top: 6px;
+  padding: 0.35em 0.8em 0.25em;
+  border: 2px solid var(--paper);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 800 clamp(13px, 2.6vh, 24px)/1.1 "Baloo 2", system-ui, sans-serif;
+  white-space: nowrap;
+}
+.cap { transition: transform 0.08s; animation: breathe 3s ease-in-out infinite; }
+.alert:active .cap { animation: none; transform: translateY(10px); }
+.reach { animation: reach 5s ease-in-out infinite; }
+.steam { animation: steam 6s ease-in-out infinite; }
+
+@keyframes breathe { 50% { transform: translateY(-4px); } }
+@keyframes reach { 50% { transform: translate(5px, -14px); } }
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(10px); }
+  50% { opacity: 0.55; }
+  100% { opacity: 0; transform: translateY(-22px); }
+}
+
+/* ---------- PROMISE ---------- */
+.promise {
+  place-items: center;
+  background: linear-gradient(var(--wall) 0 42%, var(--teak) 42% 45%, var(--desk) 45%);
+}
+.promise .card {
+  display: grid;
+  gap: clamp(8px, 2vh, 18px);
+  width: min(720px, 100%);
+  padding: clamp(12px, 3.4vh, 36px) clamp(18px, 4vw, 44px);
+}
+.kicker { color: var(--teak); font-size: 17px; font-weight: 700; line-height: 1.2; }
+.pledge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-bottom: clamp(8px, 2vh, 18px) !important;
+  border-bottom: 2px solid var(--ink);
+}
+.pledge p { font-size: clamp(20px, 2.8vw, 30px); font-weight: 700; line-height: 1.2; }
+.pledge footer { margin-left: auto; color: var(--trust); font: 700 19px/1.2 "Kalam", cursive; }
+.promise h2 { font-size: clamp(19px, 2.2vw, 24px); font-weight: 700; line-height: 1.2; }
+.goals { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.goals .btn { min-height: clamp(48px, 9vh, 68px); }
+
+/* ---------- CASE_FILES ---------- */
+.cases {
+  --focus: var(--wall);
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(14px, 3vh, 28px);
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  color: var(--paper);
+}
+.cases header { display: flex; align-items: center; gap: 12px; }
+.cases h1 { flex: 1; font-size: clamp(26px, 3.4vw, 40px); font-weight: 800; line-height: 1; }
+.cases .btn.quiet { border-color: var(--paper); background: none; color: var(--paper); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
+  gap: 26px 18px;
+  padding-top: 18px !important;
+  list-style: none;
+}
+.folder {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 84px;
+  padding: 12px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--manila);
+  color: var(--ink);
+  font: 700 18px/1.2 "Baloo 2", system-ui, sans-serif;
+  text-align: left;
+}
+.tab {
+  position: absolute;
+  bottom: 100%;
+  left: -3px;
+  padding: 2px 14px 0;
+  border: 3px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+}
+button.folder { cursor: pointer; transition: transform 0.12s; }
+button.folder:hover { background: var(--paper); transform: translateY(-4px); }
+.folder.blank { background: #2d6a5a; color: #cfe0d6; font-weight: 500; }
+
+.help { display: grid; gap: 4px; padding: 4px 0; font-size: 15px; }
+.help p:first-child { font-size: 17px; font-weight: 700; }
+
+.case {
+  width: min(620px, calc(100vw - 40px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vh, 32px) clamp(18px, 4vw, 36px);
+  overflow: auto;
+}
+.case::backdrop { background: rgb(27 27 30 / 0.6); }
+.case h2 { font-size: clamp(22px, 3vw, 30px); font-weight: 800; line-height: 1.15; }
+.case dl { display: grid; gap: 14px; margin: 16px 0 22px !important; }
+.case dt { color: var(--teak); font-weight: 700; }
+.case .btn.main { min-width: 140px; }
+
+/* ---------- Small and special windows ---------- */
+@media (max-height: 420px) {
+  .btn { box-shadow: 0 3px 0 var(--ink); }
+  .title .btn:not(.quiet) { padding: 4px 8px; }
+  .grid { gap: 24px 12px; }
+  .folder { min-height: 64px; padding: 8px 12px; font-size: 16px; }
+  .goals { gap: 10px 14px; }
+}
+
+/* Upright phone: the menu works, the game itself asks to turn the phone. */
+@media (orientation: portrait) {
+  .title { align-items: start; }
+  .title .card { width: min(540px, 100%); margin: 0 auto; }
+  .logo { font-size: clamp(30px, 9.4vw, 58px); }
+  .alert { width: clamp(116px, 34vw, 260px); }
+  .plate { font-size: clamp(12px, 3.4vw, 24px); }
+  .grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #screens *, #screens *::before { animation: none !important; transition: none !important; }
+  .steam { opacity: 0.4; }
+}
