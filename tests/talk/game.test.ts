@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CASE_ORDER } from '../../src/data/cases';
 import { fact, FACTS, type FactId } from '../../src/talk/facts';
@@ -116,7 +115,8 @@ describe('a game', () => {
 
 describe('recordings', () => {
   it('every spoken line has its file', () => {
-    const missing = allVoiceLines().filter((l) => !existsSync(`public/voice/${voiceId(l.voice, l.text)}.mp3`));
+    const files = new Set(Object.keys(import.meta.glob('/public/voice/*.mp3')));
+    const missing = allVoiceLines().filter((l) => !files.has(`/public/voice/${voiceId(l.voice, l.text)}.mp3`));
     expect(missing).toEqual([]);
   });
 
